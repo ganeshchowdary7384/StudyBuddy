@@ -44,13 +44,47 @@ class LoginActivity : ComponentActivity() {
 @Composable
 fun LoginScreen() {
     val gradientColors = listOf(
-        Color(0xFFFFC1CC), // light pink
-        Color(0xFFF8BBD0), // soft rose
-        Color(0xFFF48FB1)  // deeper pink
+        Color(0xFFFFC1CC),
+        Color(0xFFF8BBD0),
+        Color(0xFFF48FB1)
     )
 
     val context = LocalContext.current
+    val activity = (context as? ComponentActivity)
     val auth = remember { FirebaseAuth.getInstance() }
+
+    // GDPR should ALWAYS show when the Login screen opens
+    var showGdprDialog by remember { mutableStateOf(true) }
+
+    if (showGdprDialog) {
+        AlertDialog(
+            onDismissRequest = { /* Force choice: do nothing */ },
+            title = { Text("GDPR Consent") },
+            text = {
+                Text(
+                    "StudyBuddy stores your account email and planner tasks to provide login and task management. " +
+                            "Your data is only used to deliver app features and is not sold.\n\n" +
+                            "By tapping Accept, you agree to data storage and processing for app functionality."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        // Close dialog only (do not save)
+                        showGdprDialog = false
+                    }
+                ) { Text("Accept") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        Toast.makeText(context, "Consent required to use the app", Toast.LENGTH_SHORT).show()
+                        activity?.finish()
+                    }
+                ) { Text("Decline") }
+            }
+        )
+    }
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -86,7 +120,6 @@ fun LoginScreen() {
                 .wrapContentHeight()
                 .padding(24.dp)
         ) {
-            // Title
             Text(
                 text = "StudyBuddy",
                 color = Color.White,
@@ -105,18 +138,14 @@ fun LoginScreen() {
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            // Card with fields
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.98f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
                 Column(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 25.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 25.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -185,24 +214,19 @@ fun LoginScreen() {
 
                     Button(
                         onClick = {
+                            if (showGdprDialog) {
+                                Toast.makeText(context, "Please accept GDPR consent first", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+
                             if (validate()) {
                                 isLoading = true
-
                                 auth.signInWithEmailAndPassword(email.trim(), password)
                                     .addOnCompleteListener { task ->
                                         isLoading = false
                                         if (task.isSuccessful) {
-                                            Toast.makeText(
-                                                context,
-                                                "Login successful",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-
-
-                                             context.startActivity(
-                                                 Intent(context, HomeActivity::class.java)
-                                            )
-
+                                            Toast.makeText(context, "Login successful", Toast.LENGTH_SHORT).show()
+                                            context.startActivity(Intent(context, HomeActivity::class.java))
                                         } else {
                                             Toast.makeText(
                                                 context,
@@ -219,7 +243,7 @@ fun LoginScreen() {
                         shape = RoundedCornerShape(10.dp),
                         enabled = !isLoading,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF283593), // deep blue contrast
+                            containerColor = Color(0xFF283593),
                             contentColor = Color.White
                         )
                     ) {
@@ -236,13 +260,15 @@ fun LoginScreen() {
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val ctx = LocalContext.current
-
                         Text(text = "New here? ", color = Color(0xFF444444))
 
                         TextButton(
                             onClick = {
-                                ctx.startActivity(Intent(ctx, SignUpActivity::class.java))
+                                if (showGdprDialog) {
+                                    Toast.makeText(context, "Please accept GDPR consent first", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    context.startActivity(Intent(context, SignUpActivity::class.java))
+                                }
                             }
                         ) {
                             Text(
